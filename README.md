@@ -280,6 +280,7 @@ window are rejected; pass a fourth argument to widen it.
 | `email.failed` | `failed` | Dropped at dispatch time; never transmitted |
 | `email.opened` | `open` | Opened by a recipient |
 | `email.clicked` | `click` | A tracked link was clicked |
+| `email.complained` | `complaint` | A recipient reported the message as spam; the address is now suppressed |
 | `domain.status` | `previous` | A sending domain's status or onboarding state changed |
 | `webhook.status` | `previous` | An endpoint was disabled, re-enabled or deleted |
 

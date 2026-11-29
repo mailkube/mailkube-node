@@ -109,6 +109,18 @@ export interface SuppressionContext {
   timestamp: string;
 }
 
+/** A spam complaint a mailbox provider reported about a message. */
+export interface ComplaintContext {
+  /** The lowercased address that complained, now suppressed. */
+  recipient: string;
+  /** When the provider's report arrived, as an ISO 8601 string. */
+  timestamp: string;
+  /** The report's feedback type, `abuse` today. Kept a plain string so a new value does not break callers. */
+  feedbackType: string;
+  /** The domain of the feedback loop that sent the report. */
+  provider: string;
+}
+
 /** A send accepted for later transmission. These keys are snake_case on the wire. */
 export interface ScheduledContext {
   /** When the send is due. */
@@ -202,6 +214,12 @@ export interface OpenedData extends MessageContext {
 export interface ClickedData extends MessageContext {
   /** The click. */
   click: ClickContext;
+}
+
+/** `data` for `email.complained`. */
+export interface ComplainedData extends MessageContext {
+  /** The complaint. */
+  complaint: ComplaintContext;
 }
 
 /** `data` for `domain.status` (no message context). */
@@ -315,6 +333,14 @@ export interface EmailClickedEvent extends WebhookEventBase {
   type: "email.clicked";
   /** The event payload. */
   data: ClickedData;
+}
+
+/** A recipient reported a message as spam; the address is now suppressed. */
+export interface EmailComplainedEvent extends WebhookEventBase {
+  /** The event type. */
+  type: "email.complained";
+  /** The event payload. */
+  data: ComplainedData;
 }
 
 /** A sending domain's status or onboarding state changed. */
@@ -451,6 +477,21 @@ const decodeSuppression: Decoder<SuppressionContext> = (payload) => {
 };
 
 /**
+ * Decode a complaint block.
+ * @param payload - The nested block.
+ * @returns The complaint.
+ */
+const decodeComplaint: Decoder<ComplaintContext> = (payload) => {
+  const source = record(payload);
+  return {
+    recipient: textOr(source, "recipient", ""),
+    timestamp: textOr(source, "timestamp", ""),
+    feedbackType: textOr(source, "feedback_type", ""),
+    provider: textOr(source, "provider", ""),
+  };
+};
+
+/**
  * Decode a scheduling block.
  * @param payload - The nested block.
  * @returns The schedule.
@@ -500,7 +541,7 @@ const decodeWebhookPrevious: Decoder<WebhookStatusPrevious> = (payload) => {
 /**
  * Build a decoder for an `email.*` payload: the shared context plus one nested block.
  *
- * Every message event has exactly this shape, so the nine of them differ only in the key they
+ * Every message event has exactly this shape, so the ten of them differ only in the key they
  * carry and how it decodes. Writing that difference as arguments is what keeps them one line each.
  * @param key - The wire key of the event-specific block.
  * @param decodeBlock - How to decode that block.
@@ -591,6 +632,7 @@ export const EVENT_DECODERS = {
   "email.failed": event("email.failed", messageData("failed", decodeSendFailure)),
   "email.opened": event("email.opened", messageData("open", decodeEngagement)),
   "email.clicked": event("email.clicked", messageData("click", decodeClick)),
+  "email.complained": event("email.complained", messageData("complaint", decodeComplaint)),
   "domain.status": event("domain.status", decodeDomainStatusData),
   "webhook.status": event("webhook.status", decodeWebhookStatusData),
 } satisfies Record<string, Decoder<{ type: string }>>;
