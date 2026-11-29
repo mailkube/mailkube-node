@@ -205,6 +205,6 @@ try/catch in `readEnv` fails the Deno job while Node stays green.
 
 Every resource the public API exposes (`emails`, `scheduled-emails` and its batches, and the
 calling key's own description, `api-keys/me`, as `credential.info()`) is wrapped, and
-the webhook catalogue covers all eleven event types. When the API grows, follow the checklists in
+the webhook catalogue covers all twelve event types. When the API grows, follow the checklists in
 `SDK_CONTRACT.md` — and note that adding a webhook event here is one entry in `EVENT_DECODERS` plus
 one fixture in `test/events.test.ts`, which the catalogue guard requires.

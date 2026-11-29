@@ -81,6 +81,14 @@ const FIXTURES: Record<string, Record<string, unknown>> = {
       link: "https://example.com/offer",
     },
   }),
+  "email.complained": payload("email.complained", {
+    complaint: {
+      recipient: "alice@example.com",
+      timestamp: "2026-10-15T08:30:00.000Z",
+      feedback_type: "abuse",
+      provider: "yahoo.com",
+    },
+  }),
   "domain.status": payload(
     "domain.status",
     {
@@ -200,6 +208,21 @@ describe("nested blocks", () => {
       timestamp: "2026-08-13T07:00:08Z",
       link: "https://example.com/offer",
     });
+  });
+
+  it("decodes a complaint block, whose feedback_type is camelCased and stays a plain string", () => {
+    const event = parseEvent(JSON.stringify(FIXTURES["email.complained"]));
+    if (event.type !== "email.complained") {
+      throw new Error("wrong arm");
+    }
+
+    expect(event.data.complaint).toEqual({
+      recipient: "alice@example.com",
+      timestamp: "2026-10-15T08:30:00.000Z",
+      feedbackType: "abuse",
+      provider: "yahoo.com",
+    });
+    expectTypeOf(event.data.complaint.feedbackType).toEqualTypeOf<string>();
   });
 
   it("leaves an unelected connection key absent rather than defaulting it", () => {
