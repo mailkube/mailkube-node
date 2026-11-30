@@ -15,7 +15,7 @@ import {
   ServerError,
 } from "../src/errors.js";
 import { version } from "../src/version.js";
-import { BASE_URL, makeClient } from "./helpers.js";
+import { BASE_URL, makeClient, stubFetch } from "./helpers.js";
 
 const MINIMAL = { from: "a@x.com", to: "b@y.com", subject: "Hi" };
 
@@ -95,6 +95,33 @@ describe("emails.send", () => {
 
     expect(stub.calls[0]?.headers["Idempotency-Key"]).toBe("key-1");
     expect(stub.calls[0]?.body).not.toHaveProperty("idempotencyKey");
+  });
+
+  it.each([
+    ["a Latin-1 character", "k-\u00e9"],
+    ["a character at U+00FF", "k-\u00ff"],
+    ["an emoji", "k-\u{1f600}"],
+    ["a trailing CR", "k-secret\r"],
+    ["a LF", "k-secret\nX-Injected: 1"],
+  ])("refuses an idempotency key with %s before any request", async (_label, bad) => {
+    const { client, stub } = makeClient();
+
+    const failure: unknown = await client.emails
+      .send({ ...MINIMAL, idempotencyKey: bad })
+      .catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(MailkubeError);
+    expect(failure).not.toBeInstanceOf(ConnectionError);
+    expect((failure as Error).message).toContain("idempotencyKey");
+    expect((failure as Error).message).not.toContain(bad);
+    expect(stub.calls).toHaveLength(0);
+  });
+
+  it("refuses an unsendable API key when the client is constructed, with no request made", () => {
+    const stub = stubFetch();
+
+    expect(() => new Mailkube({ apiKey: "mk_\u00e9", fetch: stub.fetch })).toThrow(MailkubeError);
+    expect(stub.calls).toHaveLength(0);
   });
 
   it("passes a signal that aborts when the caller's does, and keeps it out of the body", async () => {

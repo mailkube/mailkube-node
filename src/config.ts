@@ -7,6 +7,7 @@
 import { MailkubeError } from "./errors.js";
 import type { Logger } from "./logging.js";
 import { readEnv } from "./runtime/env.js";
+import { assertSendableHeaderValue, isSendableHeaderValue } from "./serialization.js";
 import { version } from "./version.js";
 
 /** The API base URL used when nothing else is configured. */
@@ -14,7 +15,13 @@ export const DEFAULT_BASE_URL = "https://api.mailkube.com/mta/v1/";
 
 /** Options accepted when constructing a client. */
 export interface ClientOptions {
-  /** The API key. Falls back to the `MAILKUBE_API_KEY` environment variable. */
+  /**
+   * The API key. Falls back to the `MAILKUBE_API_KEY` environment variable.
+   *
+   * It travels in the `Authorization` header, so a key containing a CR, a LF or a non-ASCII
+   * character makes the client constructor throw a `MailkubeError` naming `apiKey` (or
+   * `MAILKUBE_API_KEY`), never the value.
+   */
   apiKey?: string;
   /** The API base URL. Falls back to `MAILKUBE_BASE_URL`, then the built-in default. */
   baseUrl?: string;
@@ -35,8 +42,10 @@ export interface ClientOptions {
    * `name/version` form. This SDK's own token stays leading:
    * `mailkube-node/1.2.3 my-cli/1.0.0`.
    *
-   * A value containing a newline is ignored rather than sanitized: a header value that could be
-   * split is not one this package will send, and silently repairing it hides the caller's bug.
+   * A value containing a CR, a LF or any non-ASCII character is ignored rather than sanitized, and
+   * the header is then this SDK's own token alone: a header value that could be split, or that the
+   * HTTP library cannot encode, is not one this package will send, and silently repairing it hides
+   * the caller's bug.
    */
   userAgentSuffix?: string;
   /**
@@ -46,6 +55,22 @@ export interface ClientOptions {
    * rather than process-wide is preferable: one client's logging is one client's business.
    */
   logger?: Logger;
+}
+
+/**
+ * Resolve the API key from the option, then the environment, and check it can be sent.
+ * @param explicit - The `apiKey` option, when given.
+ * @returns The key.
+ * @throws {MailkubeError} When there is no key, or it contains a CR, LF or non-ASCII character.
+ */
+function resolveApiKey(explicit: string | undefined): string {
+  const apiKey = explicit ?? readEnv("MAILKUBE_API_KEY");
+  if (!apiKey) {
+    throw new MailkubeError(
+      "No API key provided. Pass apiKey or set the MAILKUBE_API_KEY environment variable.",
+    );
+  }
+  return assertSendableHeaderValue(explicit === undefined ? "MAILKUBE_API_KEY" : "apiKey", apiKey);
 }
 
 /** Configuration resolved from explicit options, then the environment, then the defaults. */
@@ -60,21 +85,16 @@ export class Config {
   readonly userAgentSuffix: string;
 
   /**
-   * Resolve configuration, throwing when no API key can be found.
+   * Resolve configuration, throwing when no API key can be found or the key cannot be sent.
    * @param options - The caller-supplied options.
+   * @throws {MailkubeError} When there is no API key, or it contains a CR, LF or non-ASCII character.
    */
   constructor(options: ClientOptions = {}) {
-    const apiKey = options.apiKey ?? readEnv("MAILKUBE_API_KEY");
-    if (!apiKey) {
-      throw new MailkubeError(
-        "No API key provided. Pass apiKey or set the MAILKUBE_API_KEY environment variable.",
-      );
-    }
-    this.apiKey = apiKey;
+    this.apiKey = resolveApiKey(options.apiKey);
     this.baseUrl = options.baseUrl ?? readEnv("MAILKUBE_BASE_URL") ?? DEFAULT_BASE_URL;
     this.timeoutMs = options.timeoutMs ?? 30_000;
     const suffix = options.userAgentSuffix?.trim() ?? "";
-    this.userAgentSuffix = /[\r\n]/.test(suffix) ? "" : suffix;
+    this.userAgentSuffix = isSendableHeaderValue(suffix) ? suffix : "";
   }
 
   /**

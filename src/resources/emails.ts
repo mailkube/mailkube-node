@@ -5,7 +5,7 @@
  * configuration, performs no I/O, and never imports `fetch`. It depends only on the narrowest
  * transport interface its verbs need.
  */
-import { encodeAttachments, toIso } from "../serialization.js";
+import { assertSendableHeaderValue, encodeAttachments, toIso } from "../serialization.js";
 import type { RequestSpec, SendTransport } from "../transport.js";
 import type { Email, SendEmailParams } from "../types/index.js";
 
@@ -17,6 +17,7 @@ import type { Email, SendEmailParams } from "../types/index.js";
  * wire rather than sent as null.
  * @param params - The send parameters.
  * @returns The request to perform.
+ * @throws {MailkubeError} When the idempotency key cannot be sent as a header.
  */
 function sendSpec(params: SendEmailParams): RequestSpec {
   const body: Record<string, unknown> = {
@@ -52,7 +53,11 @@ function sendSpec(params: SendEmailParams): RequestSpec {
     signal: params.signal,
     ...(params.idempotencyKey === undefined
       ? {}
-      : { headers: { "Idempotency-Key": params.idempotencyKey } }),
+      : {
+          headers: {
+            "Idempotency-Key": assertSendableHeaderValue("idempotencyKey", params.idempotencyKey),
+          },
+        }),
   };
 }
 
@@ -72,9 +77,10 @@ export class EmailsResource {
    * Send an email.
    *
    * Supply `html` and/or `text` for a raw send, or `templateId` for a saved template.
-   * `idempotencyKey` travels as the `Idempotency-Key` header rather than in the body. Passing
-   * `scheduledAt` schedules the send instead of delivering it now; the result then reports
-   * `isScheduled`, and the send is managed through `client.scheduledEmails` until it is due.
+   * `idempotencyKey` travels as the `Idempotency-Key` header rather than in the body, so one
+   * containing a CR, a LF or a non-ASCII character rejects with a `MailkubeError` before any request
+   * is made. Passing `scheduledAt` schedules the send instead of delivering it now; the result then
+   * reports `isScheduled`, and the send is managed through `client.scheduledEmails` until it is due.
    * @param params - The send parameters.
    * @returns The accepted-send result.
    */

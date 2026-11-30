@@ -60,8 +60,12 @@ jobs:
 
       # `@semantic-release/npm` writes the version into package.json in this runner and packs
       # it; `@semantic-release/git` is deliberately absent, so nothing is committed back.
+      # The major is pinned on purpose, as in mailkube-go. Unpinned, npx resolves the newest release
+      # at run time, and a new major can change the config schema or the Node floor and break a
+      # release with no change in this repository. 25 is what the last release ran (25.0.9). No
+      # manifest lists this dependency, so Dependabot cannot see it and bumping it is a manual task.
       - name: Release (semantic-release → tag, GitHub Release, npm publish via OIDC)
-        run: npx semantic-release
+        run: npx --yes -p semantic-release@25 semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
