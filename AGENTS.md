@@ -16,6 +16,7 @@ as `@mailkube/mailkube-node`. Load the relevant rule file from `.rules/` based o
 | `.rules/SDK_CONTRACT.md` | Adding a resource, verb, response model, paginated listing, or webhook event: the cross-SDK decisions (config, layering, naming, errors, pagination, webhooks) every mailkube SDK implements identically. Owned by this repo — edit it here. |
 | `.rules/SDK_DESIGN.md` | The same tasks, for the **TypeScript realization**: the layer-to-file map, the zero-dependency stance, the `fetch` injection seam, and the named-exports rule. |
 | `.rules/RELEASE.md` | Touching `release.yml`, `.releaserc.json`, versioning, or the npm OIDC publish flow. |
+| `.rules/CI_GATES.md` | Adding, removing or weakening a CI job, or when a release fails after the tag was already pushed: why the publish-readiness, dependency-floor, example-compilation and release-permission gates exist. Shared verbatim across every mailkube repo; changes are made centrally. |
 
 ## Key Conventions (always apply)
 

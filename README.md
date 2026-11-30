@@ -63,9 +63,14 @@ const client = new Mailkube({ userAgentSuffix: "my-cli/1.0.0" });
 // User-Agent: mailkube-node/1.2.3 my-cli/1.0.0
 ```
 
-Surrounding whitespace is trimmed. A value containing a newline is **ignored rather than
-sanitized**: a header value that could be split is not one this package will send, and silently
-repairing it would hide the bug.
+Surrounding whitespace is trimmed. A value containing a CR, a LF or any non-ASCII character is
+**ignored rather than sanitized**: a header value that could be split, or that the HTTP library
+cannot encode, is not one this package will send, and silently repairing it would hide the bug. The
+header is then this SDK's own token alone.
+
+The API key travels in the `Authorization` header, so a key with one of those characters is refused
+when the client is constructed: `new Mailkube()` throws a `MailkubeError` that names `apiKey` (or
+`MAILKUBE_API_KEY` when the key came from the environment) and never repeats the value.
 
 There are deliberately **no built-in retries**. A `RateLimitError` carries `retryAfter` and a
 `ServerError` is safe to retry with backoff, so the calling application decides. Pass
@@ -79,6 +84,10 @@ await client.emails.send({ ...params, idempotencyKey: "order-1234-receipt" });
 
 The key travels as the `Idempotency-Key` header. Replaying it returns the original response instead
 of sending twice, and `email.idempotentReplayed` tells you which happened.
+
+The key must be sendable as a header value. One containing a CR, a LF or a non-ASCII character
+rejects with a `MailkubeError` naming `idempotencyKey`, before any request is made. It is not a
+`ConnectionError`, because retrying the call cannot succeed.
 
 ### Cancellation
 
