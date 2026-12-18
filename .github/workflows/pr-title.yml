@@ -2,8 +2,10 @@ name: PR Title
 
 # Enforce Conventional Commits on the PR title, since PRs are squash-merged using it.
 # Only `feat:`, `fix:`, and `perf:` trigger a release on `main`.
+# `pull_request`, not `pull_request_target`: the check reads the title only and needs no secret,
+# and GitHub blocks `pull_request_target` on public repositories by default.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
