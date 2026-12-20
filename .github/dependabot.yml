@@ -29,6 +29,11 @@ updates:
       # only on push to `main`. Lift this when semantic-release ships writer 9.
       - dependency-name: "conventional-changelog-conventionalcommits"
         update-types: ["version-update:semver-major"]
+      # Held at 6.x on purpose. typescript-eslint 8.76, the latest, peer-depends on
+      # "typescript": ">=4.8.4 <6.1.0", so a 7.x bump fails `npm install` with ERESOLVE and no
+      # CI job passes. Lift this when typescript-eslint accepts 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
